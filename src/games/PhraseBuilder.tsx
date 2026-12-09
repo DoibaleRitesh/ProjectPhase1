@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleHelp as HelpCircle, Lightbulb, Volume2 } from 'lucide-react';
 import { chime, say, shuffle, type GamePlayProps } from './types';
+import HintFeedback from './HintFeedback';
 
 const phrases = [
   ['Good', 'Morning'], ['Thank', 'You'], ['How', 'Are', 'You'],
@@ -15,10 +16,12 @@ export default function PhraseBuilder({ difficulty, onStats, onFinish }: GamePla
   const [tiles, setTiles] = useState<string[]>(() => shuffle(pool[0]));
   const [built, setBuilt] = useState<string[]>([]);
   const [wrongTile, setWrongTile] = useState<string | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
   const stats = useRef({ attempts: 0, correct: 0, hints: 0 });
   const target = pool[round];
 
   function pick(tile: string) {
+    setHintMessage(null);
     stats.current.attempts++;
     if (tile === target[built.length]) {
       stats.current.correct++;
@@ -30,7 +33,7 @@ export default function PhraseBuilder({ difficulty, onStats, onFinish }: GamePla
         say(target.join(' '));
         onStats(stats.current);
         setTimeout(() => {
-          if (round + 1 === pool.length) { onFinish(pool.length * 15); return; }
+          if (round + 1 === pool.length) { onFinish(pool.length * 15, stats.current); return; }
           setRound((value) => value + 1);
           setBuilt([]);
           setTiles(shuffle(pool[round + 1]));
@@ -48,7 +51,12 @@ export default function PhraseBuilder({ difficulty, onStats, onFinish }: GamePla
 
   function hint() {
     stats.current.hints++;
-    say('Next word: ' + target[built.length]);
+    const nextWord = target[built.length];
+    if (nextWord) {
+      const message = `The next word is “${nextWord}”. Tap it to continue the phrase.`;
+      setHintMessage(message);
+      say(message);
+    }
     onStats(stats.current);
   }
 
@@ -65,5 +73,6 @@ export default function PhraseBuilder({ difficulty, onStats, onFinish }: GamePla
       <button className="chip-button" onClick={hint}><Lightbulb size={15} /> Hint</button>
       <button className="chip-button ghost" onClick={() => say('Tap the words in the right order.')}><HelpCircle size={15} /> Help</button>
     </div>
+    <HintFeedback message={hintMessage} />
   </div>;
 }

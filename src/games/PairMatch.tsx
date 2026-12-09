@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock3, Percent, Target } from 'lucide-react';
 import { CircleHelp as HelpCircle, Lightbulb, Minus, Plus, Volume2 } from 'lucide-react';
 import { chime, say, shuffle, type GamePlayProps } from './types';
+import HintFeedback from './HintFeedback';
 
 type PairDef = [id: string, emojiA: string, nameA: string, emojiB: string, nameB: string];
 
@@ -86,6 +87,7 @@ export default function PairMatch({ difficulty, onStats, onFinish }: GamePlayPro
   const [peeking, setPeeking] = useState(true);
   const [roundDetail, setRoundDetail] = useState<RoundDetail | null>(null);
   const [records, setRecords] = useState<RecordStore>(() => loadRecords());
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
 
   useEffect(() => {
@@ -108,6 +110,7 @@ export default function PairMatch({ difficulty, onStats, onFinish }: GamePlayPro
 
   function pick(cardKey: string, pair: string) {
     if (peeking || roundDetail || open.includes(cardKey) || done.includes(pair) || open.length === 2) return;
+    setHintMessage(null);
     if (pair === 'sunshine') { setDone((current) => [...current, 'sunshine']); chime(true); say('Sunshine!'); return; }
     const next = [...open, cardKey];
     setOpen(next);
@@ -127,7 +130,7 @@ export default function PairMatch({ difficulty, onStats, onFinish }: GamePlayPro
             const detail: RoundDetail = { seconds, accuracy, score, moves: stats.current.attempts, hints: stats.current.hints };
             setRoundDetail(detail);
             setRecords(saveRecord(level, detail));
-            onFinish(score);
+            onFinish(score, stats.current);
           }
           return updated;
         });
@@ -145,9 +148,16 @@ export default function PairMatch({ difficulty, onStats, onFinish }: GamePlayPro
   function hint() {
     stats.current.hints++;
     const remaining = cards.filter((card) => !done.includes(card.pair));
-    if (remaining.length < 2) return;
     const match = remaining.find((card) => card.pair !== 'sunshine' && remaining.some((other) => other !== card && other.pair === card.pair));
-    if (match) { setPeeking(false); setOpen([match.key]); say('Look for ' + match.match); }
+    if (match) {
+      const message = `A matching ${match.match} card is still on the board.`;
+      setHintMessage(message);
+      setPeeking(false);
+      setOpen([match.key]);
+      say(message);
+    } else {
+      setHintMessage('All the animal pairs have been found.');
+    }
     onStats(stats.current);
   }
 
@@ -196,5 +206,6 @@ export default function PairMatch({ difficulty, onStats, onFinish }: GamePlayPro
       <button className="chip-button" onClick={hint}><Lightbulb size={15} /> Hint</button>
       <button className="chip-button ghost" onClick={() => say('Match each picture with the one that belongs together.')}><HelpCircle size={15} /> Read instructions</button>
     </div>
+    <HintFeedback message={hintMessage} />
   </div>;
 }

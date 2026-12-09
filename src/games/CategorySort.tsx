@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CircleHelp as HelpCircle, Lightbulb } from 'lucide-react';
 import { chime, say, shuffle, type GamePlayProps } from './types';
+import HintFeedback from './HintFeedback';
 
 type Item = { name: string; emoji: string; category: string };
 const items: Item[] = [
@@ -9,6 +10,12 @@ const items: Item[] = [
   { name: 'Socks', emoji: '🧦', category: 'Clothing' }, { name: 'Hat', emoji: '👒', category: 'Clothing' }, { name: 'Mitten', emoji: '🧤', category: 'Clothing' },
   { name: 'Cup', emoji: '🍵', category: 'Kitchen' }, { name: 'Plate', emoji: '🍽️', category: 'Kitchen' }, { name: 'Spoon', emoji: '🥄', category: 'Kitchen' },
 ];
+const categoryClues: Record<string, string> = {
+  Fruit: 'Think about foods that grow on plants.',
+  Animals: 'Think about living creatures that move and make sounds.',
+  Clothing: 'Think about things people wear.',
+  Kitchen: 'Think about things used to prepare or serve food.',
+};
 
 export default function CategorySort({ difficulty, onStats, onFinish }: GamePlayProps) {
   const categoryCount = difficulty === 1 ? 2 : difficulty === 2 ? 3 : 4;
@@ -17,11 +24,13 @@ export default function CategorySort({ difficulty, onStats, onFinish }: GamePlay
   const [placed, setPlaced] = useState<Record<string, string>>({});
   const [current, setCurrent] = useState(0);
   const [wrongFlash, setWrongFlash] = useState<string | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
   const stats = useRef({ attempts: 0, correct: 0, hints: 0 });
   const item = deck[current];
 
   function place(category: string) {
     if (!item) return;
+    setHintMessage(null);
     stats.current.attempts++;
     if (item.category === category) {
       stats.current.correct++;
@@ -30,7 +39,7 @@ export default function CategorySort({ difficulty, onStats, onFinish }: GamePlay
       chime(true);
       say(item.name + ' goes with the ' + category.toLowerCase());
       onStats(stats.current);
-      if (Object.keys(next).length === deck.length) { onFinish(deck.length * 15); return; }
+      if (Object.keys(next).length === deck.length) { onFinish(deck.length * 15, stats.current); return; }
       setCurrent((value) => value + 1);
     } else {
       chime(false);
@@ -42,7 +51,11 @@ export default function CategorySort({ difficulty, onStats, onFinish }: GamePlay
 
   function hint() {
     stats.current.hints++;
-    if (item) say(item.name + ' belongs with the ' + item.category.toLowerCase());
+    if (item) {
+      const message = `${item.name}: ${categoryClues[item.category]}`;
+      setHintMessage(message);
+      say(message);
+    }
     onStats(stats.current);
   }
 
@@ -62,5 +75,6 @@ export default function CategorySort({ difficulty, onStats, onFinish }: GamePlay
       <button className="chip-button" onClick={hint}><Lightbulb size={15} /> Hint</button>
       <button className="chip-button ghost" onClick={() => say('Tap the basket where this thing belongs.')}><HelpCircle size={15} /> Help</button>
     </div>
+    <HintFeedback message={hintMessage} />
   </div>;
 }

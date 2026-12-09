@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { CircleHelp as HelpCircle, Lightbulb } from 'lucide-react';
 import { chime, say, shuffle, type GamePlayProps } from './types';
+import HintFeedback from './HintFeedback';
 
 type Word = { word: string; emoji: string };
 type Placed = { word: Word; row: number; col: number; across: boolean; cells: string[] };
@@ -43,15 +44,18 @@ export default function WordSearch({ difficulty, onStats, onFinish }: GamePlayPr
   const [data] = useState(() => buildGrid(wordSets[difficulty - 1]));
   const [selected, setSelected] = useState<string[]>([]);
   const [found, setFound] = useState<string[]>([]);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
   const stats = useRef({ attempts: 0, correct: 0, hints: 0 });
   const target = data.placed[targetIndex];
 
   function toggle(key: string) {
+    setHintMessage(null);
     setSelected((current) => current.includes(key) ? current.filter((cell) => cell !== key) : [...current, key]);
   }
 
   function check() {
     if (!target || selected.length === 0) return;
+    setHintMessage(null);
     stats.current.attempts++;
     const guess = [...selected].sort((a, b) => Number(a) - Number(b)).join(',');
     const answer = [...target.cells].sort((a, b) => Number(a) - Number(b)).join(',');
@@ -62,7 +66,7 @@ export default function WordSearch({ difficulty, onStats, onFinish }: GamePlayPr
       chime(true);
       say(target.word.word);
       onStats(stats.current);
-      if (nextFound.length === data.placed.length) { onFinish(data.placed.length * 25); return; }
+      if (nextFound.length === data.placed.length) { onFinish(data.placed.length * 25, stats.current); return; }
       setTargetIndex((current) => current + 1);
       setSelected([]);
     } else {
@@ -74,7 +78,13 @@ export default function WordSearch({ difficulty, onStats, onFinish }: GamePlayPr
 
   function hint() {
     stats.current.hints++;
-    if (target) setSelected([target.cells[0]]);
+    if (target) {
+      const direction = target.across ? 'across the row' : 'down the column';
+      const message = `The word starts at row ${target.row + 1}, column ${target.col + 1}. Look ${direction}.`;
+      setHintMessage(message);
+      setSelected([target.cells[0]]);
+      say(message);
+    }
     onStats(stats.current);
   }
 
@@ -100,5 +110,6 @@ export default function WordSearch({ difficulty, onStats, onFinish }: GamePlayPr
       <button className="chip-button ghost" onClick={() => say('Drag from the first letter to the last.')}><HelpCircle size={15} /> Help</button>
     </div>
     <p className="play-hint">Tap the letters of the word in order, then press Check word.</p>
+    <HintFeedback message={hintMessage} />
   </div>;
 }

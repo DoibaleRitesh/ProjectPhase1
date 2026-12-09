@@ -7,7 +7,7 @@ export interface GameStats {
 export interface GamePlayProps {
   difficulty: 1 | 2 | 3;
   onStats: (stats: GameStats) => void;
-  onFinish: (score: number) => void;
+  onFinish: (score: number, stats: GameStats) => void;
 }
 
 export function shuffle<T>(items: T[]): T[] {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CircleHelp as HelpCircle, Lightbulb, Volume2 } from 'lucide-react';
 import { chime, say, shuffle, type GamePlayProps } from './types';
+import HintFeedback from './HintFeedback';
 
 type Shape = { name: string; color: string; shape: string };
 
@@ -20,10 +21,12 @@ export default function ShapeSequence({ difficulty, onStats, onFinish }: GamePla
   const [shownIndex, setShownIndex] = useState(-1);
   const [placed, setPlaced] = useState<Shape[]>([]);
   const [pool] = useState(() => shuffle(sequence));
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
   const stats = useRef({ attempts: 0, correct: 0, hints: 0 });
 
   function demonstrate() {
     setDemonstrating(true);
+    setHintMessage(null);
     sequence.forEach((shape, index) => {
       setTimeout(() => { setShownIndex(index); say(shape.name); chime(true); }, index * 1100);
     });
@@ -34,6 +37,7 @@ export default function ShapeSequence({ difficulty, onStats, onFinish }: GamePla
 
   function place(shape: Shape) {
     if (demonstrating) return;
+    setHintMessage(null);
     stats.current.attempts++;
     const expected = sequence[placed.length];
     if (expected.name === shape.name) {
@@ -43,7 +47,7 @@ export default function ShapeSequence({ difficulty, onStats, onFinish }: GamePla
       chime(true);
       say(shape.name);
       onStats(stats.current);
-      if (next.length === sequence.length) { onStats(stats.current); onFinish(sequence.length * 20); }
+      if (next.length === sequence.length) { onStats(stats.current); onFinish(sequence.length * 20, stats.current); }
     } else {
       chime(false);
       onStats(stats.current);
@@ -53,7 +57,11 @@ export default function ShapeSequence({ difficulty, onStats, onFinish }: GamePla
   function hint() {
     stats.current.hints++;
     const expected = sequence[placed.length];
-    if (expected) say('Next is the ' + expected.name);
+    if (expected) {
+      const message = `The next shape in the sequence is the ${expected.name}.`;
+      setHintMessage(message);
+      say(message);
+    }
     onStats(stats.current);
   }
 
@@ -74,6 +82,7 @@ export default function ShapeSequence({ difficulty, onStats, onFinish }: GamePla
       <button className="chip-button" onClick={hint}><Lightbulb size={15} /> Hint</button>
       <button className="chip-button ghost" onClick={() => say('Watch the shapes, then tap them in the same order.')}><HelpCircle size={15} /> Help</button>
     </div>
+    <HintFeedback message={hintMessage} />
   </div>;
 }
 
